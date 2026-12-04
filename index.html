@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KadShop — Checkout</title>
+<link rel="stylesheet" href="kadshop.css">
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+
+  /* Checkout top bar: 60px; shows shift and sync state with text labels */
+  .topbar {
+    height: 60px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 0 22px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    font-size: 14px;
+  }
+  .topbar .brand {
+    font-family: var(--font-display);
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--blue);
+  }
+
+  /* 70/30 split */
+  .workspace {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 70% 30%;
+  }
+  .products {
+    padding: 22px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .cart-col { padding: 22px 22px 22px 0; min-height: 0; display: flex; }
+
+  /* Scan and search: 56px height; 12px radius; 2px blue border; soft blue focus ring */
+  .scan-row { display: flex; gap: 14px; }
+  .scan {
+    flex: 1;
+    height: 56px;
+    border-radius: 12px;
+    border: 2px solid var(--blue);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 18px;
+    padding: 0 18px;
+  }
+  .scan::placeholder { color: var(--muted); }
+  .scan:focus { outline: none; box-shadow: 0 0 0 5px var(--blue-soft); }
+  .scan[aria-invalid="true"] { border-color: var(--danger); }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  /* Product tiles: at least 100px high; 16px bold name; 18px bold blue price */
+  .tile {
+    min-height: 100px;
+    text-align: left;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .tile:hover { border-color: var(--blue); }
+  .tile:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+  .tile-name { font-size: 16px; font-weight: 700; }
+  .tile-price { font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--blue); }
+
+  /* Current sale panel */
+  .cart {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .cart .panel-title { margin-bottom: 14px; }
+  .cart-items {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .cart-item {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 7px 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .cart-item:first-child { padding-top: 0; }
+  .item-name { font-size: 16px; font-weight: 700; }
+  .item-sku { font-size: 12px; color: var(--muted); }
+  .item-total { font-weight: 700; align-self: center; text-align: right; }
+  .empty { color: var(--muted); margin: 0; padding: 14px 0; }
+
+  .totals {
+    flex: none;
+    border-top: 1px solid var(--line);
+    margin-top: 14px;
+    padding-top: 14px;
+    display: grid;
+    gap: 7px;
+  }
+  .totals .row { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+  .totals .row span:last-child { color: var(--ink); }
+  .grand {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 7px;
+  }
+  .grand-label { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+  .grand-value { font-family: var(--font-display); font-size: 32px; font-weight: 800; } /* Grand total: 32px; weight 800 */
+
+  .actions { flex: none; display: grid; gap: 14px; margin-top: 14px; }
+  .actions .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .held-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 7px; }
+  .held-list li {
+    display: flex; justify-content: space-between; align-items: center; gap: 14px;
+    border: 1px solid var(--line); border-radius: 12px; padding: 7px 7px 7px 14px;
+  }
+
+  .persist { display: none; }
+  .topbar span { white-space: nowrap; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap;
+  }
+
+  /* Responsive classes: Compact < 600, Medium 600-839, Expanded 840-1199, Large 1200+.
+     Large keeps the supplied KadShop values above. */
+
+  /* Expanded (tablet landscape): keep the 70/30 split; 32px margin, 24px gutter */
+  @media (min-width: 840px) and (max-width: 1199.98px) {
+    .products { padding: 32px 12px 32px 32px; gap: 16px; }
+    .cart-col { padding: 32px 32px 32px 12px; }
+    .scan-row, .tiles { gap: 24px; }
+  }
+
+  /* Medium and Compact: the split makes the cart too narrow, so stack the panels
+     with a persistent total and Pay action */
+  @media (max-width: 839.98px) {
+    body { height: auto; overflow: visible; }
+    .workspace { grid-template-columns: 1fr; }
+    .products { overflow: visible; padding: 24px; gap: 16px; }
+    .cart-col { padding: 0 24px 24px; }
+    .cart-items { overflow: visible; }
+    .scan-row { gap: 24px; }
+    .tiles { grid-template-columns: repeat(4, 1fr); gap: 24px; }  /* 8 cols, each tile spans 2 */
+    .persist {
+      display: flex;
+      position: sticky;
+      bottom: 0;
+      align-items: center;
+      gap: 24px;
+      padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--line);
+    }
+    .persist .grand { flex: 1; margin: 0; gap: 8px; }
+    .persist.hidden { display: none; }
+    .persist .btn-pay { flex: 1; }
+    .topbar { padding: 0 24px; gap: 16px; }
+    /* Touch-first: 48px hit area around the 32px quantity buttons */
+    .stepper button::after { inset: -8px; }
+  }
+
+  /* Compact (phone): 4 columns, 16px margin, 16px gutter, 56px top bar */
+  @media (max-width: 599.98px) {
+    .topbar {
+      height: calc(56px + env(safe-area-inset-top));
+      padding: env(safe-area-inset-top) 16px 0;
+      gap: 12px;
+      font-size: 12px;
+    }
+    .topbar .brand { font-size: 20px; }
+    .products { padding: 24px 16px 16px; gap: 16px; }
+    .cart-col { padding: 0 16px 16px; }
+    .scan-row { flex-direction: column; gap: 16px; }
+    .scan { flex: none; width: 100%; }
+    .tiles { grid-template-columns: repeat(2, 1fr); gap: 16px; }  /* each tile spans 2 of 4 cols */
+    .tile { padding: 16px; }
+    .card { padding: 16px; }
+    .persist { gap: 16px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .actions .pair { gap: 16px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <span class="brand">KadShop</span>
+  <span>Shift open</span>
+  <span>Synced</span>
+  <span>Cashier: Alex</span>
+</header>
+
+<div class="workspace">
+  <section class="products" aria-label="Products">
+    <label class="sr-only" for="scan">Scan or search</label>
+    <div class="scan-row">
+      <input id="scan" class="scan" type="text" autocomplete="off" autofocus
+             placeholder="Scan barcode or search products" aria-describedby="scanError">
+      <button id="addItem" class="btn btn-primary btn-lg" type="button">Add Item</button>
+    </div>
+    <p id="scanError" class="inline-error" role="alert" hidden></p>
+
+    <div class="label">Quick keys</div>
+    <div class="tiles" id="tiles"></div>
+  </section>
+
+  <div class="cart-col">
+    <section class="card cart" aria-label="Current sale">
+      <h2 class="panel-title">Current sale</h2>
+      <ul class="cart-items" id="cartItems"></ul>
+
+      <div class="totals-actions">
+        <div class="totals">
+          <div class="row"><span>Subtotal</span><span id="subtotal">0.00</span></div>
+          <div class="row"><span>Tax</span><span id="tax">0.00</span></div>
+          <div class="grand"><span class="grand-label">Total</span><span class="grand-value" id="total">0.00</span></div>
+        </div>
+        <div class="actions">
+          <div class="pair">
+            <button id="voidBtn" class="btn btn-danger btn-lg" type="button">Void</button>
+            <button id="holdBtn" class="btn btn-lg" type="button">Hold</button>
+          </div>
+          <button id="payBtn" class="btn btn-primary btn-pay" type="button">Pay 0.00</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Persistent total and Pay when panels are stacked -->
+<div class="persist">
+  <div class="grand"><span class="grand-label">Total</span><span class="grand-value" id="totalPersist">0.00</span></div>
+  <button id="payBtnPersist" class="btn btn-primary btn-pay" type="button">Pay 0.00</button>
+</div>
+
+<!-- Payment dialog -->
+<dialog id="payDialog" aria-labelledby="payTitle">
+  <h2 class="panel-title" id="payTitle">Payment</h2>
+  <div id="payBody"></div>
+  <div class="dialog-actions" id="payActions"></div>
+</dialog>
+
+<!-- Void confirmation -->
+<dialog id="voidDialog" aria-labelledby="voidTitle">
+  <h2 class="panel-title" id="voidTitle">Void sale?</h2>
+  <p>This discards the current sale.</p>
+  <div class="dialog-actions">
+    <button class="btn btn-lg" type="button" data-close>Cancel</button>
+    <button class="btn btn-danger-solid btn-lg" type="button" id="voidConfirm">Void</button>
+  </div>
+</dialog>
+
+<!-- Held-sale retrieval -->
+<dialog id="heldDialog" aria-labelledby="heldTitle">
+  <h2 class="panel-title" id="heldTitle">Held sales</h2>
+  <ul class="held-list" id="heldList"></ul>
+  <div class="dialog-actions">
+    <button class="btn btn-lg" type="button" data-close>Close</button>
+  </div>
+</dialog>
+
+<script>
+  const products = [
+    { sku: '0001', name: 'Fresh milk',     price: 75 },
+    { sku: '0002', name: 'White bread',    price: 65 },
+    { sku: '0003', name: 'Sugar 1kg',      price: 150 },
+    { sku: '0004', name: 'Drinking water', price: 40 },
+    { sku: '0005', name: 'Rice 1kg',       price: 180 },
+    { sku: '0006', name: 'Cooking oil',    price: 290 },
+  ];
+  const TAX = 0;
+  const money = n => n.toFixed(2);
+
+  let cart = [{ sku: '0001', qty: 2 }, { sku: '0002', qty: 1 }];
+  let held = [];
+
+  const $ = id => document.getElementById(id);
+  const scan = $('scan'), scanError = $('scanError');
+  const byS = sku => products.find(p => p.sku === sku);
+
+  /* Quick keys */
+  function renderTiles(filter = '') {
+    const q = filter.trim().toLowerCase();
+    $('tiles').innerHTML = '';
+    products
+      .filter(p => !q || p.name.toLowerCase().includes(q) || p.sku.includes(q))
+      .forEach(p => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tile';
+        b.innerHTML = `<span class="tile-name"></span><span class="tile-price">${money(p.price)}</span>`;
+        b.querySelector('.tile-name').textContent = p.name;
+        b.addEventListener('click', () => addItem(p.sku));
+        $('tiles').appendChild(b);
+      });
+  }
+
+  /* Cart */
+  const subtotal = () => cart.reduce((s, i) => s + byS(i.sku).price * i.qty, 0);
+  function renderCart() {
+    const list = $('cartItems');
+    list.innerHTML = '';
+    if (!cart.length) {
+      list.innerHTML = '<li class="empty">Scan a barcode or choose a product to start a sale.</li>';
+    }
+    cart.forEach(item => {
+      const p = byS(item.sku);
+      const li = document.createElement('li');
+      li.className = 'cart-item';
+      li.innerHTML = `
+        <div><div class="item-name"></div><div class="item-sku">SKU ${p.sku}</div></div>
+        <div class="item-total">${money(p.price * item.qty)}</div>
+        <div class="stepper">
+          <button type="button" aria-label="Decrease quantity">-</button>
+          <span class="qty" aria-live="polite">${item.qty}</span>
+          <button type="button" aria-label="Increase quantity">+</button>
+        </div>`;
+      li.querySelector('.item-name').textContent = p.name;
+      const [minus, plus] = li.querySelectorAll('.stepper button');
+      minus.addEventListener('click', () => changeQty(item.sku, -1));
+      plus.addEventListener('click', () => changeQty(item.sku, +1));
+      list.appendChild(li);
+    });
+
+    const sub = subtotal(), tax = TAX, total = sub + tax;
+    $('subtotal').textContent = money(sub);
+    $('tax').textContent = money(tax);
+    $('total').textContent = money(total);
+    $('payBtn').textContent = `Pay ${money(total)}`;
+    $('totalPersist').textContent = money(total);
+    $('payBtnPersist').textContent = `Pay ${money(total)}`;
+    $('payBtnPersist').disabled = cart.length === 0;
+
+    const empty = cart.length === 0;
+    $('payBtn').disabled = empty;                       /* Disable Pay for an empty cart */
+    $('voidBtn').disabled = empty;
+    $('holdBtn').disabled = empty && held.length === 0;
+  }
+
+  function addItem(sku) {
+    const line = cart.find(i => i.sku === sku);
+    if (line) line.qty++; else cart.push({ sku, qty: 1 });
+    renderCart();
+    refocusScan();
+  }
+  function changeQty(sku, d) {
+    const line = cart.find(i => i.sku === sku);
+    if (!line) return;
+    line.qty += d;
+    if (line.qty <= 0) cart = cart.filter(i => i !== line);
+    renderCart();
+  }
+
+  /* Return focus to scanning unless a dialog is open */
+  function refocusScan() {
+    if (!document.querySelector('dialog[open]')) scan.focus();
+  }
+
+  /* Scan / search entry */
+  function showError(msg) {
+    scanError.textContent = msg;
+    scanError.hidden = !msg;
+    scan.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+  function submitScan() {
+    const q = scan.value.trim();
+    if (!q) return;
+    const lower = q.toLowerCase();
+    const exact = products.find(p => p.sku === q || p.name.toLowerCase() === lower);
+    const matches = products.filter(p => p.name.toLowerCase().includes(lower) || p.sku.includes(q));
+    const hit = exact || (matches.length === 1 ? matches[0] : null);
+    if (!hit) {
+      showError('Product not found. Search by name or check the barcode.');
+      return;
+    }
+    showError('');
+    scan.value = '';
+    renderTiles();
+    addItem(hit.sku);
+  }
+  scan.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); submitScan(); } });
+  scan.addEventListener('input', () => { showError(''); renderTiles(scan.value); });
+  $('addItem').addEventListener('click', submitScan);
+
+  /* Dialog close buttons */
+  document.querySelectorAll('dialog [data-close]').forEach(b =>
+    b.addEventListener('click', () => b.closest('dialog').close()));
+  document.querySelectorAll('dialog').forEach(d =>
+    d.addEventListener('close', () => setTimeout(refocusScan)));
+
+  /* Pay: open a payment dialog; keep the cart until a confirmed result */
+  const payDialog = $('payDialog');
+  function payState(state) {
+    const body = $('payBody'), actions = $('payActions');
+    const total = money(subtotal() + TAX);
+    actions.innerHTML = '';
+    const btn = (label, cls, fn) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = cls; b.textContent = label;
+      b.addEventListener('click', fn); actions.appendChild(b); return b;
+    };
+    if (state === 'confirm' || state === 'error') {
+      body.innerHTML = `<div class="grand"><span class="grand-label">Total</span><span class="grand-value">${total}</span></div>` +
+        (state === 'error' ? '<p class="inline-error">Payment could not be confirmed. Check its status before retrying.</p>' : '');
+      btn('Cancel', 'btn btn-lg', () => payDialog.close());
+      btn(`Pay ${total}`, 'btn btn-primary btn-pay', () => payState('busy'));
+    } else if (state === 'busy') {
+      body.innerHTML = `<div class="grand"><span class="grand-label">Total</span><span class="grand-value">${total}</span></div>`;
+      const b = btn('', 'btn btn-primary btn-pay', () => {});
+      b.disabled = true;
+      b.setAttribute('aria-busy', 'true');
+      b.innerHTML = '<span class="spinner" aria-hidden="true"></span> Processing';
+      setTimeout(() => payState('done'), 900);
+    } else if (state === 'done') {
+      body.innerHTML = `<p>Payment confirmed: ${total}</p>`;
+      btn('Start next sale', 'btn btn-primary btn-lg', () => {
+        cart = [];
+        renderCart();
+        payDialog.close();
+      });
+    }
+  }
+  function openPay() {
+    if (!cart.length) return;
+    payState('confirm');
+    payDialog.showModal();
+  }
+  $('payBtn').addEventListener('click', openPay);
+  $('payBtnPersist').addEventListener('click', openPay);
+
+  /* Void: confirm before discarding a nonempty sale */
+  $('voidBtn').addEventListener('click', () => { if (cart.length) $('voidDialog').showModal(); });
+  $('voidConfirm').addEventListener('click', () => {
+    cart = [];
+    renderCart();
+    $('voidDialog').close();
+  });
+
+  /* Hold: save the current basket for later retrieval, then clear the workspace.
+     With an empty cart, Hold opens held-sale retrieval. */
+  $('holdBtn').addEventListener('click', () => {
+    if (cart.length) {
+      held.push({ items: cart.map(i => ({ ...i })), total: subtotal() + TAX });
+      cart = [];
+      renderCart();
+      refocusScan();
+    } else if (held.length) {
+      renderHeld();
+      $('heldDialog').showModal();
+    }
+  });
+  function renderHeld() {
+    const ul = $('heldList');
+    ul.innerHTML = '';
+    held.forEach((h, idx) => {
+      const count = h.items.reduce((s, i) => s + i.qty, 0);
+      const li = document.createElement('li');
+      li.innerHTML = `<span>${count} item${count === 1 ? '' : 's'} — ${money(h.total)}</span>`;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn'; b.style.minHeight = '43px'; b.textContent = 'Retrieve';
+      b.addEventListener('click', () => {
+        cart = h.items;
+        held.splice(idx, 1);
+        renderCart();
+        $('heldDialog').close();
+      });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+  }
+
+  /* Show the persistent total and Pay only while the cart's own Pay action is off screen */
+  new IntersectionObserver(([entry]) => {
+    document.querySelector('.persist').classList.toggle('hidden', entry.isIntersecting);
+  }).observe($('payBtn'));
+
+  renderTiles();
+  renderCart();
+</script>
+</body>
+</html>

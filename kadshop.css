@@ -1,0 +1,174 @@
+/* KadShop — shared tokens and components (per Visual Design and Component Reference, 2 Dec 2026) */
+
+/* 04 Color palette — same token names in both themes; values swapped at the theme root */
+:root {
+  --blue: #2563EB;
+  --blue-dark: #1D4ED8;
+  --blue-soft: #EFF6FF;
+  --ink: #0F172A;
+  --muted: #64748B;
+  --line: #E2E8F0;
+  --canvas: #F8FAFC;
+  --surface: #FFFFFF;
+  --danger: #DC2626;
+  --warning: #D97706;
+
+  /* 03 Typography — supplied font stacks */
+  --font-body: "SF Pro Text", -apple-system, BlinkMacSystemFont, Roboto, "Segoe UI", sans-serif;
+  --font-display: "SF Pro Display", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --blue: #3B82F6;
+    --blue-dark: #2563EB;
+    --blue-soft: #1E3A8A;
+    --ink: #F8FAFC;
+    --muted: #94A3B8;
+    --line: #1E293B;
+    --canvas: #020617;
+    --surface: #0F172A;
+    --danger: #EF4444;
+    --warning: #F59E0B;
+    color-scheme: dark;
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; height: 100%; }
+
+body {
+  font-family: var(--font-body);
+  font-size: 16px;               /* Body and standard fields: 16px (proposed) */
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+.page-title  { font-size: 32px; font-weight: 700; }   /* proposed */
+.panel-title { font-size: 24px; font-weight: 700; }   /* proposed */
+.label {
+  font-size: 12px;                                    /* proposed */
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Cards and panels: 22px padding, 24px radius */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 22px;
+}
+
+/* Forms: 14px grid gap; 7px between label and field */
+.form { display: grid; gap: 14px; }
+.field { display: grid; gap: 7px; }
+.field > label { font-size: 12px; color: var(--muted); }
+
+.input, .input-auth, .textarea {
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 14px;
+  width: 100%;
+}
+.input      { min-height: 43px; }     /* Standard input: minimum height 43px */
+.input-auth { height: 46px; }         /* Authentication input: height 46px */
+.textarea   { height: 92px; border-radius: 18px; padding: 12px 14px; resize: vertical; } /* 92px high; 18px radius */
+
+.input:focus-visible, .input-auth:focus-visible, .textarea:focus-visible {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px var(--blue-soft);
+}
+.input[aria-invalid="true"] { border-color: var(--danger); }
+
+/* Buttons */
+.btn {
+  font: inherit;
+  font-weight: 700;
+  font-size: 16px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 10px;                /* Checkout button shape: 8-12px radius */
+  padding: 0 20px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.btn:hover:not(:disabled) { border-color: var(--blue); }
+.btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+.btn-primary { background: var(--blue); border-color: var(--blue); color: #FFFFFF; }
+.btn-primary:hover:not(:disabled) { background: var(--blue-dark); border-color: var(--blue-dark); }
+
+/* Void: danger text on a pale surface (readable proposal) */
+.btn-danger { color: var(--danger); }
+.btn-danger:hover:not(:disabled) { border-color: var(--danger); }
+/* Alternative: white on danger red */
+.btn-danger-solid { background: var(--danger); border-color: var(--danger); color: #FFFFFF; }
+
+.btn-lg  { min-height: 56px; }        /* Add Item and primary actions: 56-64px */
+.btn-pay { min-height: 64px; }        /* Pay action: 64px */
+
+/* Administration controls use pills */
+.btn-pill { border-radius: 999px; min-height: 43px; }
+
+/* Loading state */
+.btn[aria-busy="true"] { cursor: progress; }
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Quantity stepper: 32x32 buttons, 8px radius; larger hit area without changing visible size */
+.stepper { display: inline-flex; align-items: center; gap: 10px; }
+.stepper button {
+  position: relative;
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
+.stepper button::after { content: ""; position: absolute; inset: -6px; }
+.stepper button:hover { border-color: var(--blue); }
+.stepper button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.stepper .qty { min-width: 20px; text-align: center; font-weight: 700; }
+
+/* Inline feedback */
+.inline-error { color: var(--danger); font-size: 14px; margin: 0; }
+
+/* Dialogs */
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--ink);
+  width: min(440px, calc(100vw - 32px));
+}
+dialog::backdrop { background: rgb(2 6 23 / .5); }
+dialog .dialog-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 22px; }
+dialog p { color: var(--muted); }
